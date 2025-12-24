@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="text-center mb-5">
+            <h1 class="display-4">Spotify to YouTube</h1>
+            <p class="lead">Transfer your Spotify playlists to YouTube in seconds</p>
+        </div>
+
+        <!-- Alert Messages -->
+        {% if success %}
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill"></i>
+            {% if success == 'spotify_connected' %}
+                Successfully connected to Spotify!
+            {% elif success == 'youtube_connected' %}
+                Successfully connected to YouTube!
+            {% elif success == 'spotify_disconnected' %}
+                Disconnected from Spotify.
+            {% elif success == 'youtube_disconnected' %}
+                Disconnected from YouTube.
+            {% else %}
+                {{ success }}
+            {% endif %}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endif %}
+
+        {% if error %}
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            {{ error }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endif %}
+
+        <!-- Authentication Cards -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="bi bi-spotify text-success"></i>
+                            Spotify
+                        </h5>
+                        <p class="card-text">
+                            {% if spotify_connected %}
+                                <span class="badge bg-success">Connected</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Not Connected</span>
+                            {% endif %}
+                        </p>
+                        {% if spotify_connected %}
+                            <a href="/logout/spotify" class="btn btn-outline-danger btn-sm">Disconnect</a>
+                        {% else %}
+                            <a href="/login/spotify" class="btn btn-success">Connect Spotify</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="bi bi-youtube text-danger"></i>
+                            YouTube
+                        </h5>
+                        <p class="card-text">
+                            {% if youtube_connected %}
+                                <span class="badge bg-success">Connected</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Not Connected</span>
+                            {% endif %}
+                        </p>
+                        {% if youtube_connected %}
+                            <a href="/logout/youtube" class="btn btn-outline-danger btn-sm">Disconnect</a>
+                        {% else %}
+                            <a href="/login/youtube" class="btn btn-danger">Connect YouTube</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transfer Form -->
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title mb-4">Transfer Playlist</h5>
+
+                <form id="transferForm">
+                    <div class="mb-3">
+                        <label for="playlistUrl" class="form-label">Spotify Playlist URL</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="playlistUrl"
+                            placeholder="https://open.spotify.com/playlist/..."
+                            required
+                            {% if not spotify_connected or not youtube_connected %}disabled{% endif %}
+                        >
+                        <div class="form-text">
+                            Paste the URL or ID of the Spotify playlist you want to transfer
+                        </div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary w-100"
+                        id="transferBtn"
+                        {% if not spotify_connected or not youtube_connected %}disabled{% endif %}
+                    >
+                        <i class="bi bi-arrow-right-circle"></i>
+                        Transfer to YouTube
+                    </button>
+
+                    {% if not spotify_connected or not youtube_connected %}
+                    <div class="alert alert-warning mt-3 mb-0">
+                        <i class="bi bi-info-circle"></i>
+                        Please connect both Spotify and YouTube to transfer playlists
+                    </div>
+                    {% endif %}
+                </form>
+
+                <!-- Progress Section -->
+                <div id="progressSection" class="mt-4" style="display: none;">
+                    <hr>
+                    <h6>Transfer Progress</h6>
+                    <div class="progress mb-3">
+                        <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%"></div>
+                    </div>
+                    <div id="statusText" class="text-muted"></div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="resultsSection" class="mt-4" style="display: none;">
+                    <hr>
+                    <h6>Transfer Results</h6>
+                    <div id="resultsContent"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- How It Works -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <h5 class="card-title">How It Works</h5>
+                <ol>
+                    <li>Connect your Spotify and YouTube accounts using OAuth (secure login)</li>
+                    <li>Paste the URL of your Spotify playlist</li>
+                    <li>Click "Transfer to YouTube"</li>
+                    <li>The app will search for each song on YouTube and create a new playlist</li>
+                    <li>You'll get a link to your new YouTube playlist!</li>
+                </ol>
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>Note:</strong> YouTube API has a daily quota limit of ~70 songs per day for free tier.
+                    Larger playlists may need to be transferred in batches.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

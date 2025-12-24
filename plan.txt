@@ -1,0 +1,276 @@
+ Spotify to YouTube Playlist Transfer - Implementation Plan
+
+ Overview
+
+ Build a Python Flask web application that transfers Spotify playlists to YouTube using OAuth authentication for both services.
+
+ Technology Stack
+
+ - Framework: Flask (simpler for OAuth flows, better session management)
+ - Spotify API: Spotipy library
+ - YouTube API: google-api-python-client
+ - Session Storage: Redis-backed Flask sessions
+ - Frontend: Simple HTML/JavaScript with Bootstrap (no build step)
+
+ Project Structure
+
+ playlistmaker/
+ ├── app.py                      # Main Flask application
+ ├── config.py                   # Configuration management
+ ├── requirements.txt            # Dependencies
+ ├── .env                        # Environment variables (not in git)
+ ├── .gitignore
+ ├── README.md
+ ├── auth/
+ │   ├── __init__.py
+ │   ├── spotify.py              # Spotify OAuth handlers
+ │   └── youtube.py              # YouTube OAuth handlers
+ ├── services/
+ │   ├── __init__.py
+ │   ├── spotify_service.py      # Spotify API interactions
+ │   ├── youtube_service.py      # YouTube API interactions
+ │   ├── matching_service.py     # Song matching logic
+ │   └── transfer_service.py     # Main transfer orchestration
+ ├── static/
+ │   ├── css/style.css
+ │   └── js/app.js
+ ├── templates/
+ │   ├── base.html
+ │   ├── index.html              # Landing page
+ │   └── results.html            # Transfer results
+ └── utils/
+     ├── __init__.py
+     ├── decorators.py           # Auth decorators
+     └── helpers.py              # Utility functions
+
+ Implementation Phases
+
+ Phase 1: Project Setup
+
+ Files to create:
+ - Project structure (directories)
+ - .gitignore (exclude .env, pycache, *.pyc, instance/)
+ - requirements.txt with core dependencies:
+   - Flask==3.0.0
+   - Flask-Session==0.5.0
+   - spotipy==2.23.0
+   - google-auth==2.25.2
+   - google-auth-oauthlib==1.2.0
+   - google-api-python-client==2.110.0
+   - python-dotenv==1.0.0
+   - redis==5.0.1
+   - requests==2.31.0
+
+ Config setup:
+ - config.py: Load env vars, configure Flask app, session settings
+ - .env template with:
+   - SECRET_KEY, SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REDIRECT_URI
+   - YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REDIRECT_URI
+
+ Phase 2: Spotify Integration
+
+ Files to create:
+ - auth/spotify.py:
+   - /login/spotify route - initiates OAuth
+   - /callback/spotify route - handles callback, stores token in session
+   - Helper function to create SpotifyOAuth instance
+ - services/spotify_service.py:
+   - get_spotify_client(token_info) - create authenticated client
+   - get_playlist_tracks(playlist_id, client) - fetch all tracks with pagination
+   - extract_playlist_id(url) - parse Spotify URL
+   - Token refresh logic
+ - utils/decorators.py:
+   - @spotify_auth_required decorator
+
+ Phase 3: YouTube Integration
+
+ Files to create:
+ - auth/youtube.py:
+   - /login/youtube route - initiates OAuth
+   - /callback/youtube route - handles callback, stores credentials
+   - Helper function to create Flow instance
+ - services/youtube_service.py:
+   - get_youtube_client(credentials_dict) - create authenticated client
+   - search_video(query, client) - search for videos
+   - create_playlist(title, description, client) - create new playlist
+   - add_video_to_playlist(playlist_id, video_id, client) - add video
+ - utils/decorators.py:
+   - @youtube_auth_required decorator
+
+ Phase 4: Song Matching Logic
+
+ File to create: services/matching_service.py
+
+ Key functions:
+ - create_search_query(track) - format "Artist - Song Name"
+ - score_match(track, video_snippet) - scoring algorithm:
+   - +50 if track name in video title
+   - +20 per artist name found
+   - -10 for unwanted keywords (cover, karaoke, instrumental, lyrics)
+   - +15 for "official" or "audio"
+ - find_best_match(track, search_results) - return best match if score > 40
+
+ Matching strategy:
+ 1. Search: "Artist(s) Song Name"
+ 2. Get top 5 results
+ 3. Score each result
+ 4. Return highest score if above threshold
+ 5. Return None if no good match
+
+ Phase 5: Transfer Orchestration
+
+ File to create: services/transfer_service.py
+
+ Main function: process_transfer(spotify_playlist_id, session)
+ 1. Get Spotify client from session token
+ 2. Get YouTube client from session token
+ 3. Fetch Spotify playlist info and tracks
+ 4. Create YouTube playlist with title "{name} (from Spotify)"
+ 5. For each track:
+   - Create search query
+   - Search YouTube
+   - Find best match
+   - Add to YouTube playlist if match found
+   - Track success/failure
+ 6. Return results: {total, successful, failed, failed_tracks[], youtube_playlist_id}
+
+ Error handling:
+ - Try/catch per track (continue on failure)
+ - Handle quota exceeded errors
+ - Handle network errors
+ - Token refresh if expired
+
+ Phase 6: Main Application & Routes
+
+ File to create: app.py
+
+ Routes:
+ - GET / - Landing page, show auth status
+ - GET /login/spotify - Start Spotify OAuth (in auth/spotify.py)
+ - GET /callback/spotify - Spotify callback (in auth/spotify.py)
+ - GET /login/youtube - Start YouTube OAuth (in auth/youtube.py)
+ - GET /callback/youtube - YouTube callback (in auth/youtube.py)
+ - POST /api/transfer - Start transfer process
+   - Requires both auth decorators
+   - Accept JSON: {playlist_url}
+   - Extract playlist ID
+   - Call process_transfer()
+   - Return results
+
+ App initialization:
+ - Load config
+ - Setup Flask-Session with Redis
+ - Register auth blueprint
+ - Configure session security (httponly, samesite)
+
+ Phase 7: Frontend
+
+ Files to create:
+
+ - templates/base.html - Base template with Bootstrap
+ - templates/index.html:
+   - Show connection status for Spotify/YouTube
+   - Buttons to connect each service
+   - Playlist URL input field
+   - Transfer button (enabled only when both connected)
+   - Progress display area
+ - static/js/app.js:
+   - Form submission handler
+   - Fetch API call to /api/transfer
+   - Progress updates
+   - Display results (success count, failed tracks)
+   - Link to YouTube playlist
+ - static/css/style.css - Custom styling
+
+ Phase 8: Error Handling & Polish
+
+ Enhancements:
+ - Input validation (Spotify URL format)
+ - User-friendly error messages
+ - Retry logic for transient API failures
+ - Quota tracking and warnings
+ - Logging (info for transfers, errors for failures)
+
+ Security:
+ - Strong SECRET_KEY generation
+ - Session cookie security settings
+ - HTTPS only in production
+ - No token exposure in logs
+
+ Phase 9: Documentation & Testing
+
+ Files to create:
+ - README.md:
+   - Project description
+   - Prerequisites (Spotify/YouTube app setup)
+   - Installation instructions
+   - Environment variable setup
+   - Running the app
+   - API quota considerations
+
+ Testing:
+ - Manual test with various playlists
+ - Test edge cases (remixes, live versions, special characters)
+ - Test error scenarios (invalid URL, quota exceeded)
+
+ Critical Implementation Details
+
+ Spotify OAuth Setup
+
+ 1. Create app at https://developer.spotify.com/dashboard
+ 2. Get Client ID and Secret
+ 3. Set redirect URI: http://localhost:5000/callback/spotify
+ 4. Required scopes: playlist-read-private playlist-read-collaborative
+
+ YouTube OAuth Setup
+
+ 1. Create project at https://console.cloud.google.com
+ 2. Enable YouTube Data API v3
+ 3. Create OAuth 2.0 credentials
+ 4. Set redirect URI: http://localhost:5000/callback/youtube
+ 5. Required scope: https://www.googleapis.com/auth/youtube
+
+ API Quota Limits
+
+ - YouTube: 10,000 units/day
+   - Search: 100 units each
+   - Create playlist: 50 units
+   - Add to playlist: 50 units per video
+   - Estimate: ~70 songs before hitting daily quota
+ - Spotify: 180 requests per minute (plenty for this use case)
+
+ Session Management
+
+ - Use Redis for production-ready session storage
+ - Sessions expire after 1 hour
+ - Store both Spotify and YouTube tokens in session
+ - Tokens are not encrypted (Redis is server-side)
+ - For production with persistent users, consider database + encryption
+
+ File Execution Order
+
+ 1. Create directory structure and .gitignore
+ 2. Create requirements.txt
+ 3. Create config.py and .env template
+ 4. Create utils/helpers.py (basic utilities)
+ 5. Create auth/spotify.py (Spotify OAuth)
+ 6. Create services/spotify_service.py
+ 7. Create auth/youtube.py (YouTube OAuth)
+ 8. Create services/youtube_service.py
+ 9. Create services/matching_service.py
+ 10. Create services/transfer_service.py
+ 11. Create utils/decorators.py
+ 12. Create app.py (main application)
+ 13. Create templates (base.html, index.html)
+ 14. Create static files (app.js, style.css)
+ 15. Create README.md
+
+ Success Criteria
+
+ - User can authenticate with both Spotify and YouTube
+ - User can input a Spotify playlist URL
+ - App fetches all tracks from the Spotify playlist
+ - App creates a new YouTube playlist
+ - App successfully matches and adds 70%+ of songs
+ - Failed songs are reported with details
+ - User receives link to the created YouTube playlist
